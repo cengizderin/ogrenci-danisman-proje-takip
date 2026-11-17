@@ -1,0 +1,276 @@
+// =====================================================================
+// Öğrenci–Danışman Görüşme ve Proje Takip Sistemi — Prisma modelleri
+// Veritabanı-öncelikli (DB-first): tablolar database/schema.sql ile kurulur,
+// buradaki modeller o şemaya birebir eşlenir (@@map / @map).
+// İş kuralı kısıtları (CHECK, tetikleyici, exclusion) schema.sql içindedir.
+// Jira: AEBCD-85 (ERD), AEBCD-143 (DB), Sprint 4 (modeller)
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------ ENUM'lar ------------------------------
+
+enum UserRole {
+  STUDENT
+  ADVISOR
+
+  @@map("user_role")
+}
+
+enum GroupStatus {
+  ACTIVE
+  PASSIVE
+
+  @@map("group_status")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+
+  @@map("invitation_status")
+}
+
+enum SlotStatus {
+  MUSAIT
+  BEKLEMEDE
+  DOLU
+
+  @@map("slot_status")
+}
+
+enum MeetingStatus {
+  BEKLEMEDE
+  ONAYLANDI
+  REDDEDILDI
+  IPTAL
+  TAMAMLANDI
+
+  @@map("meeting_status")
+}
+
+enum TaskStatus {
+  YAPILACAK
+  TESLIM_EDILDI
+  DUZELTME_BEKLIYOR
+  TAMAMLANDI
+
+  @@map("task_status")
+}
+
+enum FeedbackDecision {
+  APPROVED
+  REVISION_REQUESTED
+
+  @@map("feedback_decision")
+}
+
+// ------------------------------ MODELLER ------------------------------
+
+model User {
+  id               Int       @id @default(autoincrement())
+  email            String    @unique @db.VarChar(255)
+  passwordHash     String    @map("password_hash") @db.VarChar(255)
+  fullName         String    @map("full_name") @db.VarChar(150)
+  role             UserRole
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ledGroups          ProjectGroup[]       @relation("GroupLeader")
+  advisedGroups      ProjectGroup[]       @relation("GroupAdvisor")
+  membership         GroupMember?
+  availabilitySlots  AvailabilitySlot[]
+  requestedMeetings  Meeting[]
+  assignedTasks      Task[]
+  submissions        ProjectSubmission[]
+  feedbacks          Feedback[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+model ProjectGroup {
+  id        Int         @id @default(autoincrement())
+  leaderId  Int         @map("leader_id")
+  advisorId Int?        @map("advisor_id")
+  status    GroupStatus @default(ACTIVE)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  leader      User              @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: Restrict)
+  advisor     User?             @relation("GroupAdvisor", fields: [advisorId], references: [id], onDelete: SetNull)
+  members     GroupMember[]
+  invitations GroupInvitation[]
+  project     Project?
+  meetings    Meeting[]
+  tasks       Task[]
+
+  @@index([advisorId], map: "idx_project_groups_advisor")
+  @@map("project_groups")
+}
+
+/// BR-01 (en fazla 2 üye) tetikleyici ile, BR-02 (tek aktif grup) UNIQUE(student_id) ile sağlanır.
+model GroupMember {
+  groupId   Int      @map("group_id")
+  studentId Int      @unique(map: "uq_group_members_student") @map("student_id")
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+
+  group   ProjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, studentId])
+  @@map("group_members")
+}
+
+model GroupInvitation {
+  id           Int              @id @default(autoincrement())
+  groupId      Int              @map("group_id")
+  invitedEmail String           @map("invited_email") @db.VarChar(255)
+  token        String           @unique @db.VarChar(64)
+  status       InvitationStatus @default(PENDING)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group ProjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@map("group_invitations")
+}
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  groupId     Int      @unique @map("group_id")
+  title       String   @db.VarChar(200)
+  topic       String?  @db.VarChar(200)
+  description String?
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  group ProjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@map("projects")
+}
+
+/// BR-05: en az 30 dk, geçmişe tanımlanamaz; aynı danışmanın slotları çakışamaz (schema.sql).
+model AvailabilitySlot {
+  id        Int        @id @default(autoincrement())
+  advisorId Int        @map("advisor_id")
+  startTime DateTime   @map("start_time") @db.Timestamptz(6)
+  endTime   DateTime   @map("end_time") @db.Timestamptz(6)
+  status    SlotStatus @default(MUSAIT)
+
+  advisor  User      @relation(fields: [advisorId], references: [id], onDelete: Cascade)
+  meetings Meeting[]
+
+  @@map("availability_slots")
+}
+
+/// BR-08: REDDEDILDI durumunda rejection_reason zorunlu.
+model Meeting {
+  id              Int           @id @default(autoincrement())
+  slotId          Int           @map("slot_id")
+  groupId         Int           @map("group_id")
+  requestedBy     Int           @map("requested_by")
+  topic           String?       @db.VarChar(200)
+  status          MeetingStatus @default(BEKLEMEDE)
+  rejectionReason String?       @map("rejection_reason")
+  cancelReason    String?       @map("cancel_reason")
+  meetingNote     String?       @map("meeting_note")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  slot      AvailabilitySlot @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  group     ProjectGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  requester User             @relation(fields: [requestedBy], references: [id], onDelete: Restrict)
+
+  @@index([groupId], map: "idx_meetings_group")
+  @@map("meetings")
+}
+
+/// BR-10: başlık zorunlu.
+model Task {
+  id          Int        @id @default(autoincrement())
+  groupId     Int        @map("group_id")
+  advisorId   Int        @map("advisor_id")
+  title       String     @db.VarChar(200)
+  description String?
+  dueDate     DateTime   @map("due_date") @db.Timestamptz(6)
+  status      TaskStatus @default(YAPILACAK)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group       ProjectGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  advisor     User                @relation(fields: [advisorId], references: [id], onDelete: Restrict)
+  submissions ProjectSubmission[]
+
+  @@index([groupId], map: "idx_tasks_group")
+  @@map("tasks")
+}
+
+/// BR-11 is_late ve BR-15 submission_no tetikleyici ile hesaplanır; BR-14 onaylı teslim kilitlidir.
+model ProjectSubmission {
+  id           Int      @id @default(autoincrement())
+  taskId       Int      @map("task_id")
+  submissionNo Int      @map("submission_no")
+  description  String   @db.VarChar(2000)
+  submittedBy  Int      @map("submitted_by")
+  submittedAt  DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  isLate       Boolean  @default(false) @map("is_late")
+
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  submitter User      @relation(fields: [submittedBy], references: [id], onDelete: Restrict)
+  feedback  Feedback?
+
+  @@unique([taskId, submissionNo], map: "uq_submission_no")
+  @@map("project_submissions")
+}
+
+/// BR-13: REVISION_REQUESTED kararında açıklama zorunlu.
+model Feedback {
+  id           Int              @id @default(autoincrement())
+  submissionId Int              @unique @map("submission_id")
+  advisorId    Int              @map("advisor_id")
+  decision     FeedbackDecision
+  comment      String?
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  submission ProjectSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  advisor    User              @relation(fields: [advisorId], references: [id], onDelete: Restrict)
+
+  @@map("feedbacks")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String   @db.VarChar(50)
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+/// NFR-07: görüşme/görev durum değişiklikleri tetikleyici ile kaydedilir.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?     @map("user_id")
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   Int      @map("entity_id")
+  action     String   @db.VarChar(50)
+  oldStatus  String?  @map("old_status") @db.VarChar(50)
+  newStatus  String?  @map("new_status") @db.VarChar(50)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId], map: "idx_audit_entity")
+  @@map("audit_logs")
+}
