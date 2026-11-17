@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: proje_takip
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/proje_takip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bağımlılıkları kur
+        run: npm install
+      - name: Prisma şemasını doğrula
+        run: npx prisma validate
+      - name: Veritabanı şemasını kur (DDL)
+        run: npm run db:schema
+      - name: Test verisini yükle (seed)
+        run: npm run db:seed
+      - name: İş kuralı kısıtlarını doğrula
+        run: npm run db:verify
+      - name: Prisma ile DB bağlantısı ve model sorgusu
+        run: |
+          node -e "
+          const { PrismaClient } = require('@prisma/client');
+          const p = new PrismaClient();
+          (async () => {
+            const [u, g, s] = await Promise.all([p.user.count(), p.projectGroup.count(), p.projectSubmission.count()]);
+            console.log({ users: u, groups: g, submissions: s });
+            if (u !== 6 || g !== 2 || s !== 3) process.exit(1);
+            await p.\$disconnect();
+          })().catch(e => { console.error(e); process.exit(1); });
+          "
+      - name: Birim testleri
+        run: npm test
