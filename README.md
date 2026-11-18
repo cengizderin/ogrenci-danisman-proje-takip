@@ -24,6 +24,8 @@ database/
   schema.sql    # DDL: 12 tablo, enum'lar, CHECK/UNIQUE/EXCLUDE kısıtları, tetikleyiciler
   seed.sql      # Test verisi: 2 danışman, 4 öğrenci, 2 grup, görüşme, görev, teslim
   verify.sql    # 14 iş kuralı testi (her biri reddedilmeli)
+scripts/
+  db.js         # Platformdan bağımsız DB kurulum betiği (npm run db:setup)
 prisma/
   schema.prisma # 12 model + 7 enum (ERD ile birebir)
 src/
@@ -36,19 +38,27 @@ docs/           # LLM kullanım günlüğü
 
 ## Kurulum
 
+Gereksinimler: Node.js 20+ ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
+
+1. `.env.example` dosyasını `.env` adıyla kopyalayın ve `SIFRENIZ` yerine PostgreSQL şifrenizi yazın.
+2. Terminalde (VS Code terminali, PowerShell, macOS/Linux terminali):
+
 ```bash
-git clone https://github.com/cengizderin/ogrenci-danisman-proje-takip.git
-cd ogrenci-danisman-proje-takip
-cp .env.example .env                  # DATABASE_URL'i düzenleyin
-createdb proje_takip                  # veya pgAdmin ile oluşturun
-npm install                           # prisma generate otomatik çalışır
-npm run db:reset                      # schema.sql + seed.sql
-npm run db:verify                     # iş kuralı testleri
-npm test                              # birim testleri
-npm start                             # http://localhost:3000/api/health
+npm install          # paketler + prisma generate
+npm run db:setup     # veritabanını oluşturur, şema + test verisi + 14 iş kuralı testi
+npm test             # birim testleri
+npm start            # http://localhost:3000/api/health
 ```
 
+| Komut | Ne yapar |
+|---|---|
+| `npm run db:setup` | Veritabanı yoksa oluşturur, şemayı ve test verisini kurar, iş kuralı testlerini çalıştırır |
+| `npm run db:reset` | Şemayı ve test verisini sıfırdan kurar (**tüm veri silinir**) |
+| `npm run db:verify` | Yalnızca iş kuralı testlerini çalıştırır |
+
 Seed kullanıcılarının şifresi: `Test1234!`
+
+> Not: Git Bash (MINGW64) içinde `psql` şifre sorusunu gösteremez; `npm run db:*` komutları şifreyi `.env`'den okuduğu için bu sorundan etkilenmez.
 
 ## Veri modeli (ERD → tablolar)
 
