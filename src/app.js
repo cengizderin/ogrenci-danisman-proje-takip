@@ -1,26 +1,23 @@
 // Express uygulaması. Veritabanı istemcisi dışarıdan verilir (test edilebilirlik için).
 const path = require('path');
 const express = require('express');
-
-const MAX_INT = 2147483647; // PostgreSQL INTEGER üst sınırı
-
-// Kimlik (id) parametresi: yalnızca pozitif tam sayı kabul edilir ("abc", "1.5", "-3", "01e2" reddedilir)
-function parseId(value) {
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null;
-  const id = Number(value);
-  return id <= MAX_INT ? id : null;
-}
-
-function badRequest(res, message) {
-  return res.status(400).json({ message });
-}
+const { HttpError, mapDbError } = require('./errors');
+const { parseId } = require('./validation');
+const { authenticate, requireRole } = require('./auth');
+const { handle } = require('./routes/handle');
+const { authRoutes } = require('./routes/auth');
+const { groupRoutes, invitationRoutes } = require('./routes/groups');
+const { slotRoutes, meetingRoutes } = require('./routes/meetings');
+const { taskRoutes, submissionRoutes, notificationRoutes } = require('./routes/submissions');
 
 // staticDir verilirse React arayüzünün derlenmiş hâli (client/dist) aynı sunucudan sunulur.
-function createApp({ prisma, checkConnection, staticDir }) {
+function createApp({ prisma, checkConnection, staticDir, jwtSecret }) {
+  if (!jwtSecret) throw new Error('jwtSecret zorunludur');
   const app = express();
-  app.use(express.json());
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '100kb' }));
 
-  // Sağlık kontrolü + DB bağlantı doğrulaması
+  // Sağlık kontrolü + DB bağlantı doğrulaması (oturum gerektirmez)
   app.get('/api/health', async (_req, res) => {
     try {
       const info = await checkConnection(prisma);
@@ -30,49 +27,33 @@ function createApp({ prisma, checkConnection, staticDir }) {
     }
   });
 
-  // Gruplar: üyeler, danışman ve proje bilgisiyle (FR-05 / FR-06 için temel)
-  app.get('/api/groups', async (req, res, next) => {
-    try {
-      let where = {};
-      if (req.query.advisorId !== undefined) {
-        const advisorId = parseId(req.query.advisorId);
-        if (advisorId === null) return badRequest(res, 'Geçersiz danışman numarası');
-        where = { advisorId };
-      }
-      const groups = await prisma.projectGroup.findMany({
-        where,
-        include: {
-          project: true,
-          advisor: { select: { id: true, fullName: true, email: true } },
-          members: { include: { student: { select: { id: true, fullName: true, email: true } } } },
-        },
-        orderBy: { id: 'asc' },
-      });
-      res.json(groups);
-    } catch (err) {
-      next(err);
-    }
-  });
+  const requireAuth = authenticate({ prisma, jwtSecret });
+  const deps = { prisma, jwtSecret, requireAuth };
 
-  // Bir grubun görevleri ve teslim geçmişi (FR-12 için temel)
-  app.get('/api/groups/:id/tasks', async (req, res, next) => {
-    try {
-      const groupId = parseId(req.params.id);
-      if (groupId === null) return badRequest(res, 'Geçersiz grup numarası');
+  // NFR-04: hiçbir rolde kayıt silme işlemi yoktur
+  app.delete('/api/*', (_req, res) => res.status(405).json({ message: 'Kayıt silme işlemi desteklenmez (NFR-04)' }));
 
-      const group = await prisma.projectGroup.findUnique({ where: { id: groupId }, select: { id: true } });
-      if (!group) return res.status(404).json({ message: 'Grup bulunamadı' });
+  app.use('/api/auth', authRoutes(deps));
 
-      const tasks = await prisma.task.findMany({
-        where: { groupId },
-        include: { submissions: { include: { feedback: true }, orderBy: { submissionNo: 'asc' } } },
-        orderBy: { dueDate: 'asc' },
-      });
-      res.json(tasks);
-    } catch (err) {
-      next(err);
-    }
-  });
+  // Buradan sonraki tüm API uçları oturum ister (NFR-02: oturumsuz istek 401)
+  app.use('/api', (req, res, next) => (req.path === '/health' ? next() : requireAuth(req, res, next)));
+
+  // FR-04: grup liderinin seçebileceği danışmanlar
+  app.get('/api/advisors', requireRole('STUDENT'), handle(async (_req, res) => {
+    res.json(await prisma.user.findMany({
+      where: { role: 'ADVISOR' },
+      select: { id: true, fullName: true, email: true },
+      orderBy: { fullName: 'asc' },
+    }));
+  }));
+
+  app.use('/api/groups', groupRoutes(deps));
+  app.use('/api/invitations', invitationRoutes(deps));
+  app.use('/api/slots', slotRoutes(deps));
+  app.use('/api/meetings', meetingRoutes(deps));
+  app.use('/api/tasks', taskRoutes(deps));
+  app.use('/api/submissions', submissionRoutes(deps));
+  app.use('/api/notifications', notificationRoutes(deps));
 
   if (staticDir) {
     app.use(express.static(staticDir));
@@ -85,8 +66,11 @@ function createApp({ prisma, checkConnection, staticDir }) {
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
-    // İstemci kaynaklı hatalar (ör. bozuk JSON gövdesi) 4xx olarak döner
-    if (err.type === 'entity.parse.failed') return badRequest(res, 'İstek gövdesi geçerli bir JSON değil');
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'İstek gövdesi geçerli bir JSON değil' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ message: 'İstek gövdesi çok büyük' });
+
+    const known = err instanceof HttpError ? err : mapDbError(err);
+    if (known) return res.status(known.status).json({ message: known.message });
     if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ message: 'Geçersiz istek' });
 
     console.error(err);

@@ -44,13 +44,13 @@ docs/           # LLM kullanım günlüğü
 
 Gereksinimler: Node.js 22.12+ ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
 
-1. `.env.example` dosyasını `.env` adıyla kopyalayın ve `SIFRENIZ` yerine PostgreSQL şifrenizi yazın.
+1. `.env.example` dosyasını `.env` adıyla kopyalayın; `SIFRENIZ` yerine PostgreSQL şifrenizi, `JWT_SECRET` için de uzun rastgele bir metin yazın.
 2. Terminalde (VS Code terminali, PowerShell, macOS/Linux terminali):
 
 ```bash
 npm install          # paketler + prisma generate
 npm run db:setup     # veritabanını oluşturur, şema + test verisi + 14 iş kuralı testi
-npm test             # birim testleri
+npm test             # birim + entegrasyon testleri (entegrasyon: <veritabanı>_test kopyasında)
 npm start            # http://localhost:3000/api/health
 ```
 
@@ -72,6 +72,31 @@ npm run client:test      # arayüz testleri
 | `npm run db:verify` | Yalnızca iş kuralı testlerini çalıştırır |
 
 Seed kullanıcılarının şifresi: `Test1234!`
+
+| Kullanıcı | Rol | Durum |
+|---|---|---|
+| emre.danisman@maltepe.edu.tr | Danışman | Grup 1'in danışmanı |
+| ayse.danisman@maltepe.edu.tr | Danışman | Grup 2'nin danışmanı |
+| ali.ogrenci@std.maltepe.edu.tr | Öğrenci | Grup 1 lideri |
+| zeynep.ogrenci@std.maltepe.edu.tr | Öğrenci | Grup 1 üyesi |
+| mehmet.ogrenci@std.maltepe.edu.tr | Öğrenci | Grup 2 lideri |
+| elif.ogrenci@std.maltepe.edu.tr | Öğrenci | Grupsuz, Grup 2'den bekleyen daveti var |
+
+### Testler
+
+| Komut | Kapsam |
+|---|---|
+| `npm run test:unit` | Veritabanı gerektirmeyen birim testleri (sınır değerler, doğrulama, hata eşleme) |
+| `npm run test:integration` | Gerçek PostgreSQL'e karşı API testleri: FR-01…FR-16, iş kuralları ve yetki matrisi |
+| `npm run client:test` | Arayüz bileşen testleri (Vitest + Testing Library) |
+
+Entegrasyon testleri geliştirme verinizi bozmaz: `DATABASE_URL`'deki veritabanının `_test` ekli kopyasını (ör. `proje_takip_test`) her test dosyasında sıfırdan kurar.
+
+### Notlar
+
+- Grup davetleri uygulama içi bildirimle iletilir; gerçek e-posta gönderilmez.
+- Yerelde HTTPS yoktur; yayına alınırken bir ters vekil (ör. Nginx) ile TLS eklenmelidir (NFR-02).
+- Oturum süresi 60 dakikadır; 5 hatalı girişten sonra hesap 15 dakika kilitlenir (NFR-01).
 
 > Not: Git Bash (MINGW64) içinde `psql` şifre sorusunu gösteremez; `npm run db:*` komutları şifreyi `.env`'den okuduğu için bu sorundan etkilenmez.
 
