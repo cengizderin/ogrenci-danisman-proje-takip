@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Bağımlılıkları kur
         run: npm install
       - name: Prisma şemasını doğrula
@@ -50,3 +50,9 @@ jobs:
           "
       - name: Birim testleri
         run: npm test
+      - name: Arayüz bağımlılıklarını kur
+        run: npm run client:install
+      - name: Arayüz testleri (Vitest)
+        run: npm run client:test
+      - name: Arayüz derlemesi (Vite)
+        run: npm run client:build

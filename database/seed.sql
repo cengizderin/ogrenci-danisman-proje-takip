@@ -46,13 +46,13 @@ INSERT INTO meetings (slot_id, group_id, requested_by, topic, status) VALUES
 
 INSERT INTO tasks (id, group_id, advisor_id, title, description, due_date) VALUES
  (1, 1, 1, 'SRS dokümanı',      'Gereksinim dokümanını hazırlayınız', now() + INTERVAL '7 days'),
- (2, 1, 1, 'ER diyagramı',      'ERD ve tablo listesini yükleyiniz',  now() - INTERVAL '1 day'),
+ (2, 1, 1, 'ER diyagramı',      'ERD ve tablo listesini teslim ediniz', now() - INTERVAL '1 day'),
  (3, 2, 2, 'Literatür taraması','En az 5 kaynak',                     now() + INTERVAL '10 days');
 SELECT setval('tasks_id_seq', (SELECT max(id) FROM tasks));
 
 -- submission_no ve is_late tetikleyici ile hesaplanır (BR-15, BR-11)
 INSERT INTO project_submissions (task_id, description, submitted_by) VALUES
- (1, 'SRS v1 yüklendi', 3),
+ (1, 'SRS v1 teslim edildi', 3),
  (2, 'ERD v1 (geç teslim)', 4);
 
 INSERT INTO feedbacks (submission_id, advisor_id, decision, comment) VALUES

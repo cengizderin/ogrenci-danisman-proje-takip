@@ -10,16 +10,20 @@ SE 342 Software Validation and Testing — dönem projesi
 
 | Katman | Seçim |
 |---|---|
-| Çalışma ortamı | Node.js 20+ |
+| Çalışma ortamı | Node.js 22.12+ (CI: Node 24) |
 | Web çatısı | Express 4 |
 | ORM / modeller | Prisma 5 (DB-first) |
+| Arayüz | React 19 + Vite (`client/`), React Router |
 | Veritabanı | PostgreSQL 14+ |
-| Test | `node --test` (birim), `database/verify.sql` (iş kuralı / DB testleri) |
+| Test | `node --test` (API birim), Vitest + Testing Library (arayüz), `database/verify.sql` (iş kuralı / DB testleri) |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) |
 
 ## Klasör yapısı
 
 ```
+client/         # React arayüzü (Vite)
+  src/pages/    # Ana sayfa, Gruplar, Grup görevleri ve teslim geçmişi
+  src/__tests__/# Arayüz testleri (Vitest)
 database/
   schema.sql    # DDL: 12 tablo, enum'lar, CHECK/UNIQUE/EXCLUDE kısıtları, tetikleyiciler
   seed.sql      # Test verisi: 2 danışman, 4 öğrenci, 2 grup, görüşme, görev, teslim
@@ -38,7 +42,7 @@ docs/           # LLM kullanım günlüğü
 
 ## Kurulum
 
-Gereksinimler: Node.js 20+ ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
+Gereksinimler: Node.js 22.12+ ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
 
 1. `.env.example` dosyasını `.env` adıyla kopyalayın ve `SIFRENIZ` yerine PostgreSQL şifrenizi yazın.
 2. Terminalde (VS Code terminali, PowerShell, macOS/Linux terminali):
@@ -49,6 +53,17 @@ npm run db:setup     # veritabanını oluşturur, şema + test verisi + 14 iş k
 npm test             # birim testleri
 npm start            # http://localhost:3000/api/health
 ```
+
+### Arayüz (React)
+
+```bash
+npm run client:install   # arayüz paketlerini kurar (ilk seferde)
+npm run dev              # 1. terminal: API → http://localhost:3000
+npm run client:dev       # 2. terminal: arayüz → http://localhost:5173 (/api istekleri 3000'e yönlendirilir)
+npm run client:test      # arayüz testleri
+```
+
+`npm run client:build` sonrası `npm start` arayüzü de http://localhost:3000 adresinden sunar.
 
 | Komut | Ne yapar |
 |---|---|
