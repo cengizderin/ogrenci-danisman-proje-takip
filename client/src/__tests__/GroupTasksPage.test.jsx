@@ -49,4 +49,17 @@ describe('Grup görevleri sayfası', () => {
     expect(within(task).getByText('Yapılacak')).toBeInTheDocument();
     expect(within(task).getByText('Henüz proje teslimi yapılmadı.')).toBeInTheDocument();
   });
+
+  it('olmayan grup için sunucunun "Grup bulunamadı" mesajını gösterir', async () => {
+    mockFetch({ '/api/groups/999/tasks': { status: 404, body: { message: 'Grup bulunamadı' } } });
+    renderAt('/gruplar/999/gorevler');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Grup bulunamadı');
+    expect(screen.queryByText('Bu gruba henüz görev atanmadı.')).not.toBeInTheDocument();
+  });
+
+  it('geçersiz grup numarasında "Geçersiz grup numarası" mesajını gösterir', async () => {
+    mockFetch({ '/api/groups/abc/tasks': { status: 400, body: { message: 'Geçersiz grup numarası' } } });
+    renderAt('/gruplar/abc/gorevler');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Geçersiz grup numarası');
+  });
 });
