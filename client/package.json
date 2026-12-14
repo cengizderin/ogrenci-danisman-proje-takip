@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "Öğrenci–Danışman Görüşme ve Proje Takip Sistemi — React arayüzü",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
