@@ -100,6 +100,22 @@ Entegrasyon testleri geliştirme verinizi bozmaz: `DATABASE_URL`'deki veritaban�
 
 > Not: Git Bash (MINGW64) içinde `psql` şifre sorusunu gösteremez; `npm run db:*` komutları şifreyi `.env`'den okuduğu için bu sorundan etkilenmez.
 
+## Masaüstü uygulaması (Windows, internetsiz)
+
+`desktop/` klasörü uygulamayı Electron ile kurulabilir bir Windows programına çevirir. Sunucu yalnızca bilgisayarın içinden erişilebilir (127.0.0.1); internet gerekmez. Veriler bilgisayardaki PostgreSQL'de durur, bu yüzden PostgreSQL kurulu ve çalışır olmalıdır.
+
+```bash
+cd desktop
+npm install
+npm start        # geliştirme modunda açar
+npm run dist     # desktop/dist/ProjeTakip-Kurulum-<sürüm>.exe kurulum dosyasını üretir
+```
+
+- İlk açılışta "Veritabanı Bağlantısı" ekranı PostgreSQL bilgilerini sorar. Şifre `%APPDATA%\Proje Takip\ayarlar.json` içinde Windows tarafından şifrelenerek saklanır.
+- Veritabanı yoksa ya da boşsa uygulama şemayı ve örnek verileri kurmayı önerir; dolu bir veritabanının verisini silmez.
+- Bağlantı ayarları sonradan **Uygulama → Veritabanı bağlantısı…** menüsünden değiştirilebilir.
+- Kurulum dosyası imzasız olduğu için Windows SmartScreen uyarı verebilir: **Ek bilgi → Yine de çalıştır**.
+
 ## Veri modeli (ERD → tablolar)
 
 | Tablo | Prisma modeli | Öne çıkan kurallar |

@@ -15,10 +15,14 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DB_DIR = path.join(ROOT, 'database');
+let log = (msg) => console.log(msg);
+
+// Hatalar fırlatılır; komut satırında main() yakalayıp çıkış kodu 1 ile biter.
+// Masaüstü uygulaması aynı işlevleri içe aktarıp hata mesajını ekranda gösterir.
+class DbScriptError extends Error {}
 
 function fail(msg) {
-  console.error(`\n[HATA] ${msg}\n`);
-  process.exit(1);
+  throw new DbScriptError(msg);
 }
 
 // --- .env oku (dotenv'e gerek kalmadan) --------------------------------
@@ -122,21 +126,55 @@ function ensureDatabase(run, cfg) {
   });
   if (check.status !== 0) fail(explainConnectionError(check.stderr));
   if (check.stdout.trim() === '1') {
-    console.log(`✓ "${cfg.database}" veritabanı zaten var`);
+    log(`✓ "${cfg.database}" veritabanı zaten var`);
     return;
   }
   const create = run(['-qc', `CREATE DATABASE "${cfg.database.replace(/"/g, '""')}"`], { capture: true, database: 'postgres' });
   if (create.status !== 0) fail(explainConnectionError(create.stderr));
-  console.log(`✓ "${cfg.database}" veritabanı oluşturuldu`);
+  log(`✓ "${cfg.database}" veritabanı oluşturuldu`);
 }
 
-function runFile(run, file, label, { quiet = true } = {}) {
+function runFile(run, file, label, { quiet = true, capture = false } = {}) {
   const args = ['-f', path.join(DB_DIR, file)];
   if (quiet) args.unshift('-q', '-o', process.platform === 'win32' ? 'NUL' : '/dev/null');
-  const res = run(args);
-  if (res.status !== 0) fail(`${label} başarısız (${file}). Yukarıdaki hata mesajına bakın.`);
-  console.log(`✓ ${label}`);
+  const res = run(args, { capture });
+  if (res.status !== 0) {
+    const detail = res.stderr ? `\n${res.stderr.trim().split(/\r?\n/).slice(-3).join('\n')}` : '';
+    fail(`${label} başarısız (${file}).${detail || ' Yukarıdaki hata mesajına bakın.'}`);
+  }
+  log(`✓ ${label}`);
 }
+
+// --- masaüstü uygulaması için -------------------------------------------------
+// cfg: { host, port, user, password, database }. Veritabanının ve şemanın durumunu döndürür.
+function inspectDatabase(cfg) {
+  const run = makeRunner(findPsql(), cfg);
+  const check = run(['-tAc', `SELECT 1 FROM pg_database WHERE datname = '${cfg.database.replace(/'/g, "''")}'`], {
+    capture: true,
+    database: 'postgres',
+  });
+  if (check.status !== 0) fail(explainConnectionError(check.stderr));
+  if (check.stdout.trim() !== '1') return { exists: false, hasSchema: false };
+  const schema = run(['-tAc', "SELECT to_regclass('public.users') IS NOT NULL"], { capture: true });
+  if (schema.status !== 0) fail(explainConnectionError(schema.stderr));
+  return { exists: true, hasSchema: schema.stdout.trim() === 't' };
+}
+
+// Veritabanını (yoksa) oluşturur, şemayı ve örnek veriyi kurar. Mevcut veri silinir.
+function installDatabase(cfg, onLog = () => {}) {
+  const previous = log;
+  log = onLog;
+  try {
+    const run = makeRunner(findPsql(), cfg);
+    ensureDatabase(run, cfg);
+    runFile(run, 'schema.sql', 'Şema kuruldu', { capture: true });
+    runFile(run, 'seed.sql', 'Örnek veriler yüklendi', { capture: true });
+  } finally {
+    log = previous;
+  }
+}
+
+module.exports = { inspectDatabase, installDatabase, DbScriptError };
 
 // --- ana akış --------------------------------------------------------------
 function main() {
@@ -167,4 +205,12 @@ function main() {
   console.log('\nTamam! Uygulamayı başlatmak için: npm start');
 }
 
-main();
+if (require.main === module) {
+  try {
+    main();
+  } catch (err) {
+    if (!(err instanceof DbScriptError)) throw err;
+    console.error(`\n[HATA] ${err.message}\n`);
+    process.exit(1);
+  }
+}
