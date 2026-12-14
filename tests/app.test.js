@@ -54,3 +54,22 @@ test('Bilinmeyen adres 404 döner', async () => {
     assert.equal(res.status, 404);
   });
 });
+
+test('staticDir verildiğinde arayüz sayfaları index.html döner, /api 404 kalır', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-dist-'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<div id="root"></div>');
+  try {
+    await withServer({ prisma: {}, checkConnection: async () => ({}), staticDir: dir }, async (base) => {
+      const page = await fetch(`${base}/gruplar/1/gorevler`);
+      assert.equal(page.status, 200);
+      assert.match(await page.text(), /id="root"/);
+      const api = await fetch(`${base}/api/yok`);
+      assert.equal(api.status, 404);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

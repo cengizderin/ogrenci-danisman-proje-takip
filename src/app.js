@@ -1,7 +1,9 @@
 // Express uygulaması. Veritabanı istemcisi dışarıdan verilir (test edilebilirlik için).
+const path = require('path');
 const express = require('express');
 
-function createApp({ prisma, checkConnection }) {
+// staticDir verilirse React arayüzünün derlenmiş hâli (client/dist) aynı sunucudan sunulur.
+function createApp({ prisma, checkConnection, staticDir }) {
   const app = express();
   app.use(express.json());
 
@@ -47,6 +49,12 @@ function createApp({ prisma, checkConnection }) {
       next(err);
     }
   });
+
+  if (staticDir) {
+    app.use(express.static(staticDir));
+    // İstemci tarafı yönlendirme: /api dışındaki GET istekleri index.html'e düşer
+    app.get(/^\/(?!api(\/|$)).*/, (_req, res) => res.sendFile(path.join(staticDir, 'index.html')));
+  }
 
   app.use((req, res) => res.status(404).json({ message: 'Bulunamadı' }));
 

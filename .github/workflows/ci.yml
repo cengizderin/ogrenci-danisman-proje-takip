@@ -50,3 +50,9 @@ jobs:
           "
       - name: Birim testleri
         run: npm test
+      - name: Arayüz bağımlılıklarını kur
+        run: npm run client:install
+      - name: Arayüz testleri (Vitest)
+        run: npm run client:test
+      - name: Arayüz derlemesi (Vite)
+        run: npm run client:build

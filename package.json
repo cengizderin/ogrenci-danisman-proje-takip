@@ -7,6 +7,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "client:install": "npm --prefix client install",
+    "client:dev": "npm --prefix client run dev",
+    "client:build": "npm --prefix client run build",
+    "client:test": "npm --prefix client test",
     "db:setup": "node scripts/db.js setup",
     "db:schema": "node scripts/db.js schema",
     "db:seed": "node scripts/db.js seed",
