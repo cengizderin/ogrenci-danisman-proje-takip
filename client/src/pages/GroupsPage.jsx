@@ -25,30 +25,32 @@ export default function GroupsPage() {
         {groups.length === 0 ? (
           <p className="muted">Henüz grup yok.</p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Grup</th>
-                <th>Proje</th>
-                <th>Üyeler</th>
-                <th>Danışman</th>
-                <th>Durum</th>
-                <th aria-label="İşlemler" />
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => (
-                <tr key={g.id}>
-                  <td>#{g.id}</td>
-                  <td>{g.project?.title || <span className="muted">Proje girilmedi</span>}</td>
-                  <td><MemberList group={g} /></td>
-                  <td>{g.advisor?.fullName || <span className="muted">Atanmadı</span>}</td>
-                  <td><StatusBadge map={GROUP_STATUS} value={g.status} /></td>
-                  <td><Link to={`/gruplar/${g.id}/gorevler`}>Görevler</Link></td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Grup</th>
+                  <th>Proje</th>
+                  <th>Üyeler</th>
+                  <th>Danışman</th>
+                  <th>Durum</th>
+                  <th aria-label="İşlemler" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr key={g.id}>
+                    <td>#{g.id}</td>
+                    <td>{g.project?.title || <span className="muted">Proje girilmedi</span>}</td>
+                    <td><MemberList group={g} /></td>
+                    <td>{g.advisor?.fullName || <span className="muted">Atanmadı</span>}</td>
+                    <td><StatusBadge map={GROUP_STATUS} value={g.status} /></td>
+                    <td><Link to={`/gruplar/${g.id}/gorevler`}>Görevler</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </AsyncState>
     </section>

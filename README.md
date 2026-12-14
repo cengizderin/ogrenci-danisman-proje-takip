@@ -42,7 +42,7 @@ docs/           # LLM kullanım günlüğü
 
 ## Kurulum
 
-Gereksinimler: Node.js 22.12+ (API tek başına 20+ ile de çalışır; arayüz araçları Vite/Vitest 22.12+ ister) ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
+Gereksinimler: Node.js 22.12+ ve PostgreSQL 14+ (Windows'ta varsayılan kurulum yeterli; `psql` PATH'te olmasa da bulunur).
 
 1. `.env.example` dosyasını `.env` adıyla kopyalayın ve `SIFRENIZ` yerine PostgreSQL şifrenizi yazın.
 2. Terminalde (VS Code terminali, PowerShell, macOS/Linux terminali):
