@@ -1,0 +1,70 @@
+{
+  "name": "proje-takip-masaustu",
+  "productName": "Proje Takip",
+  "version": "1.0.0",
+  "description": "Öğrenci–Danışman Görüşme ve Proje Takip Sistemi — masaüstü uygulaması",
+  "author": "SE 342 Proje Ekibi",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "hazirla": "node hazirla.js",
+    "start": "npm run hazirla && electron .",
+    "dist": "npm run hazirla && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "prisma": "^5.22.0"
+  },
+  "build": {
+    "appId": "tr.edu.maltepe.se342.projetakip",
+    "productName": "Proje Takip",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "ayarlar.js",
+      "kurulum.html",
+      "kurulum.js",
+      "app/**/*",
+      "node_modules/**/*",
+      { "from": "node_modules/.prisma", "to": "node_modules/.prisma", "filter": ["**/*"] },
+      "package.json",
+      "!node_modules/prisma/**/*",
+      "!node_modules/@prisma/engines/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Proje Takip",
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055",
+      "artifactName": "ProjeTakip-Kurulum-${version}.exe"
+    }
+  },
+  "allowScripts": {
+    "@prisma/client@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "prisma@5.22.0": true,
+    "electron-winstaller": false
+  }
+}
