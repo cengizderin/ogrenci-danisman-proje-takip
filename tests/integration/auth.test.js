@@ -92,12 +92,17 @@ describe('Kimlik doğrulama (FR-01, FR-02, NFR-01, NFR-02)', { skip: SKIP }, () 
   });
 
   test('NFR-01: zayıf şifreler reddedilir (kısa, rakamsız, harfsiz)', async () => {
-    for (const password of ['abc123', 'sadeceharf', '12345678']) {
+    const cases = {
+      abc123: 'Şifre en az 8 karakter olmalıdır',
+      sadeceharf: 'Şifre en az bir rakam içermelidir',
+      12345678: 'Şifre en az bir harf içermelidir',
+    };
+    for (const [password, message] of Object.entries(cases)) {
       const res = await ctx.api('POST', '/api/auth/register', {
         body: { fullName: 'Zayıf Şifre', email: `zayif.${password}@std.maltepe.edu.tr`, password },
       });
       assert.equal(res.status, 400, password);
-      assert.match(res.body.message, /en az 8 karakter olmalı, harf ve rakam/);
+      assert.equal(res.body.message, message);
     }
   });
 

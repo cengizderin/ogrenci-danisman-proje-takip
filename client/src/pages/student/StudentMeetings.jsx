@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiPost } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
@@ -9,8 +9,8 @@ import { formatRange } from '../../labels.js';
 import { useAction, useApi } from '../../useApi.js';
 
 // FR-08: danışmanın müsait slotlarından görüşme talebi (BR-07: en az 2 saat önceden)
-function RequestForm({ groupId, onCreated }) {
-  const slots = useApi(`/groups/${groupId}/slots`);
+function RequestForm({ groupId, onCreated, reloadKey }) {
+  const slots = useApi(`/groups/${groupId}/slots?k=${reloadKey}`);
   const [slotId, setSlotId] = useState('');
   const [topic, setTopic] = useState('');
   const action = useAction();
@@ -69,6 +69,13 @@ export default function StudentMeetings() {
   const auth = useAuth();
   const meetings = useApi(auth.groupId ? '/meetings' : null);
   const group = useApi(auth.groupId ? `/groups/${auth.groupId}` : null);
+  // İptal edilen görüşmenin saati yeniden müsait olur; müsait saat listesi de yenilenir
+  const [slotKey, setSlotKey] = useState(0);
+  const reloadMeetings = meetings.reload;
+  const onMeetingChange = useCallback(() => {
+    reloadMeetings();
+    setSlotKey((k) => k + 1);
+  }, [reloadMeetings]);
 
   if (!auth.groupId) {
     return (
@@ -89,12 +96,12 @@ export default function StudentMeetings() {
             <p className="muted">Görüşme talep edebilmek için grubunuzun bir danışmanı olmalıdır.</p>
           </section>
         ) : (
-          <RequestForm groupId={auth.groupId} onCreated={meetings.reload} />
+          <RequestForm groupId={auth.groupId} onCreated={meetings.reload} reloadKey={slotKey} />
         )}
         <section className="card">
           <h2>Görüşmelerim</h2>
           <AsyncState loading={meetings.loading} error={meetings.error}>
-            <MeetingList meetings={meetings.data || []} role="STUDENT" onChange={meetings.reload} emptyText="Henüz görüşme talebiniz yok." />
+            <MeetingList meetings={meetings.data || []} role="STUDENT" onChange={onMeetingChange} emptyText="Henüz görüşme talebiniz yok." />
           </AsyncState>
         </section>
       </div>

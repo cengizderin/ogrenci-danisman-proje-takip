@@ -38,7 +38,7 @@ function authRoutes({ prisma, jwtSecret, requireAuth }) {
     const email = normalizeEmail(req.body.email);
     if (!isCorporateEmail(email)) throw badRequest('Yalnızca kurumsal e-posta adresiyle (maltepe.edu.tr) kayıt olunabilir');
     const problem = passwordProblem(req.body.password);
-    if (problem) throw badRequest(`${problem}. Şifre en az 8 karakter olmalı, harf ve rakam içermelidir.`);
+    if (problem) throw badRequest(problem);
 
     const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
     if (existing) throw conflict('Bu e-posta adresiyle kayıtlı bir hesap zaten var');
