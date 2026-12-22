@@ -91,6 +91,8 @@ a { color: var(--primary); }
 .meeting-main { display: flex; flex-direction: column; gap: 0.2rem; }
 .inline-form { width: 100%; }
 .pre { white-space: pre-wrap; }
+/* Kullanıcının yazdığı uzun, boşluksuz metin (ör. bağlantı) satıra bölünür; sayfa taşmaz (NFR-05) */
+h1, h2, .card p, .feedback, .meeting-main, .list > li > span:not(.badge) { overflow-wrap: anywhere; min-width: 0; }
 .review { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border); }
 .task .form { margin-top: 1rem; }
 .progress-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }

@@ -31,8 +31,9 @@ const DB_MESSAGES = [
   ['BR-05', 400, 'Geçmiş bir zamana uygunluk tanımlanamaz (BR-05)'],
 ];
 
-// Prisma benzersizlik hatası (P2002) alan adları → mesaj
+// Prisma benzersizlik hatası (P2002) alan adları → mesaj (ilk eşleşen kullanılır; "invited_email", "email"den önce gelmeli)
 const UNIQUE_FIELD_MESSAGES = [
+  ['invited_email', 'Bu öğrenciye zaten bekleyen bir davet gönderilmiş'],
   ['email', 'Bu e-posta adresiyle kayıtlı bir hesap zaten var'],
   ['student_id', 'Öğrencinin zaten aktif bir proje grubu bulunmaktadır (BR-02)'],
   ['submission_id', 'Bu teslim zaten değerlendirilmiş'],

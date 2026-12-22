@@ -88,6 +88,7 @@ describe('Grup, davet, danışman ve proje (FR-02 – FR-06)', { skip: SKIP }, (
 
     const again = await asCan('POST', `/api/groups/${canGroupId}/invitations`, { email: 'ece.kaya@std.maltepe.edu.tr' });
     assert.equal(again.status, 409);
+    assert.equal(again.body.message, 'Bu öğrenciye zaten bekleyen bir davet gönderilmiş');
   });
 
   test('FR-03: davet edilen öğrenci kayıt olunca daveti görür ve kabul eder; grup 2 kişi olur', async () => {

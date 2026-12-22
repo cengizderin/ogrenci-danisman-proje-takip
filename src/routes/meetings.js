@@ -122,10 +122,13 @@ function meetingRoutes({ prisma }) {
 
   const when = (m) => m.slot.startTime.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' });
 
-  // FR-09: onay → slot dolu
+  // FR-09: onay → slot dolu; saati geçmiş talep onaylanamaz (reddedilebilir)
   router.post('/:id/approve', requireRole('ADVISOR'), handle(async (req, res) => {
     const meeting = await loadMeeting(req);
     if (meeting.status !== 'BEKLEMEDE') throw conflict('Yalnızca bekleyen talepler onaylanabilir');
+    if (meeting.slot.startTime <= new Date()) {
+      throw badRequest('Görüşme saati geçtiği için talep onaylanamaz; talebi gerekçe yazarak reddedebilirsiniz');
+    }
     res.json(await transition(req, meeting, {
       from: ['BEKLEMEDE'],
       data: { status: 'ONAYLANDI' },

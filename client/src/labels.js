@@ -47,8 +47,9 @@ export function formatRange(start, end) {
   return `${formatDate(start)} – ${timeFormat.format(new Date(end))}`;
 }
 
-// <input type="datetime-local"> / date + time değerini ISO metnine çevirir (tarayıcı saati = Türkiye saati)
+// <input type="datetime-local"> değerini ("2026-12-27T10:00") ISO metnine çevirir.
+// NFR-08: yazılan saat, bilgisayarın saat dilimi ne olursa olsun Türkiye saatidir (yıl boyu UTC+3).
 export function localToIso(value) {
-  const date = new Date(value);
+  const date = new Date(`${value}+03:00`);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
