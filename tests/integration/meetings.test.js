@@ -186,6 +186,22 @@ describe('Görüşme planlama (FR-07 – FR-10)', { skip: SKIP }, () => {
     assert.equal(mine.body.find((m) => m.id === 2).meetingNote, 'ERD üzerinde 3 düzeltme konuşuldu.');
   });
 
+  test('FR-09: saati geçmiş bekleyen talep onaylanamaz, reddedilebilir', async () => {
+    const slot = await createSlot('emre', 150, 150.5);
+    const m = await ctx.as('ali', 'POST', '/api/meetings', { slotId: slot.body.id, topic: 'Yanıtlanmayan talep' });
+    await ctx.prisma.availabilitySlot.update({
+      where: { id: slot.body.id },
+      data: { startTime: new Date(inHours(-3)), endTime: new Date(inHours(-2.5)) },
+    });
+    const res = await ctx.as('emre', 'POST', `/api/meetings/${m.body.id}/approve`);
+    assert.equal(res.status, 400);
+    assert.match(res.body.message, /Görüşme saati geçtiği için talep onaylanamaz/);
+    assert.equal((await ctx.prisma.meeting.findUnique({ where: { id: m.body.id } })).status, 'BEKLEMEDE');
+
+    const reject = await ctx.as('emre', 'POST', `/api/meetings/${m.body.id}/reject`, { reason: 'Saati geçti' });
+    assert.equal(reject.status, 200);
+  });
+
   test('NFR-04: görüşme silinemez (405)', async () => {
     const res = await ctx.as('emre', 'DELETE', '/api/meetings/1');
     assert.equal(res.status, 405);

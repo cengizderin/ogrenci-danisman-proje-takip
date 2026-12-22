@@ -99,6 +99,7 @@ describe('Öğrenci paneli', () => {
     renderAt('/ogrenci/gorusmeler');
     const slot = await screen.findByRole('radio', { name: /20 Ara 2026 10:00/ });
     fireEvent.click(slot);
+    expect(screen.getByLabelText('Görüşme konusu')).toHaveAttribute('maxlength', '200'); // sunucu sınırıyla aynı
     fireEvent.change(screen.getByLabelText('Görüşme konusu'), { target: { value: 'ERD' } });
     fireEvent.click(screen.getByRole('button', { name: 'Talep Gönder' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('2 saatten az kala');

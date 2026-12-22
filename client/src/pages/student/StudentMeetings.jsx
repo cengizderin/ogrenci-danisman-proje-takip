@@ -57,7 +57,7 @@ function RequestForm({ groupId, onCreated, reloadKey }) {
       </AsyncState>
       <label className="field">
         <span>Görüşme konusu</span>
-        <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={300} placeholder="Ör. ERD incelemesi" />
+        <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={200} placeholder="Ör. ERD incelemesi" />
       </label>
       <FormMessage error={action.error} success={action.success} />
       <button className="button" type="submit" disabled={action.busy}>Talep Gönder</button>
